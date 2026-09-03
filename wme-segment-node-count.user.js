@@ -2,7 +2,7 @@
 // @name         WME Segment Node Count
 // @namespace    https://greasyfork.org/en/users/1558508-darkest-ways-waze
 // @description  Displays the number of geo-nodes in a segment in Waze Map Editor and warns if segment is too complex.
-// @version      2026.09.94.01
+// @version      2026.09.04.01
 // @author       DarkestWays
 // @match        *://*.waze.com/*editor*
 // @exclude      *://*.waze.com/user/editor*
