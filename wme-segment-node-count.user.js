@@ -2,7 +2,7 @@
 // @name         WME Segment Node Count
 // @namespace    https://greasyfork.org/en/users/1558508-darkest-ways-waze
 // @description  Displays the number of geo-nodes in a segment in Waze Map Editor and warns if segment is too complex.
-// @version      2026.09.04.01
+// @version      2026.12.30.01
 // @author       DarkestWays
 // @match        *://*.waze.com/*editor*
 // @exclude      *://*.waze.com/user/editor*
@@ -18,6 +18,12 @@
 /* global getWmeSdk */
 /* global toastr */
 /* global turf */
+/* global trustedTypes */
+
+/*
+ * CHANGELOG
+ * 2026.12.30.01 - Migrate to Async WME SDK.
+ */
 
 const SCRIPT_NAME = GM_info.script.name;
 const SCRIPT_VERSION = GM_info.script.version;
@@ -69,12 +75,19 @@ const logger = (message) => {
     console.log(`[${SCRIPT_SHORTNAME}]: ${message}`);
 };
 
+const TRUSTED_TYPE_POLICY = trustedTypes.createPolicy(`${SCRIPT_ID}-policy`, {
+    createHTML: (input) => input,
+    createScript: (input) => input,
+    createScriptURL: (input) => input,
+});
+
+
 function init() {
     'use strict';
 
     loadToastr();
 
-    const wmeSdk = window.getWmeSdk({scriptId: SCRIPT_ID, scriptName: SCRIPT_NAME});
+    const wmeSdk = /** @type import('wme-sdk-typings').AsyncWmeSDK */ getWmeSdk({scriptId: SCRIPT_ID, scriptName: SCRIPT_NAME, mode: 'async'});
     let segmentEditorPanelObserver = null;
 
     /**
@@ -147,10 +160,7 @@ function init() {
 
             if (nodeCountHigh) {
                 countDisplay.title = `Segment ${segmentIdWithMaxNodes} has ${maxNodeCount} nodes. Consider splitting the segment to improve performance. Click to select this segment.`;
-                countDisplay.onclick = () => {
-                    // Select the segment with max nodes
-                    wmeSdk.Editing.setSelection({selection: {objectType: 'segment', ids: [parseInt(segmentIdWithMaxNodes)]}});
-                };
+                countDisplay.onclick = async () => await wmeSdk.Editing.setSelection({selection: {objectType: 'segment', ids: [parseInt(segmentIdWithMaxNodes)]}}); // Select the segment with max nodes
             }
 
             // Insert at the top of the additional attributes UL element
@@ -195,7 +205,7 @@ function init() {
             segmentEditorPanelObserver = null;
         }
 
-        const selectedFeatures = wmeSdk.Editing.getSelection();
+        const selectedFeatures = await wmeSdk.Editing.getSelection();
         let segmentNodeCounts = {};
         let segmentLengthsInMeters = {};
         let totalNodeCount = 0;
@@ -206,7 +216,7 @@ function init() {
 
         // For each selected segment, calculate and display node count
         for (const segmentId of selectedFeatures.ids) {
-            const segment = wmeSdk.DataModel.Segments.getById({segmentId: segmentId});
+            const segment = await wmeSdk.DataModel.Segments.getById({segmentId: segmentId});
 
             if (!segment) continue;
 
@@ -279,7 +289,7 @@ function loadToastr() {
     document.head.appendChild(toastrCss);
 
     let toastrJs = document.createElement('script');
-    toastrJs.src = "https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js";
+    toastrJs.src = TRUSTED_TYPE_POLICY.createScriptURL("https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js");
     toastrJs.type = "text/javascript";
     toastrJs.onload = initToastr;
     document.head.appendChild(toastrJs);
